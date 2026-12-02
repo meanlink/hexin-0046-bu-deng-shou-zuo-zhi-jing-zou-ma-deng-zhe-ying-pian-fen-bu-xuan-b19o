@@ -19,7 +19,14 @@ def placements(conn, key):
 def detail(conn, key):
     row = get(conn, key)
     checks = conn.execute(
-        "SELECT id,discrepancy,failed_windows,state,observed FROM window_readbacks WHERE arrangement_id=%s ORDER BY id",
+        "SELECT id,discrepancy,failed_windows,state,observed,corrected,segments FROM window_readbacks "
+        "WHERE arrangement_id=%s ORDER BY id",
         (key,),
     ).fetchall()
-    return {**row, "placements": placements(conn, key), "readbacks": checks}
+    segments = conn.execute(
+        "SELECT * FROM readback_segments WHERE arrangement_id=%s ORDER BY id", (key,),
+    ).fetchall()
+    by_id = {segment["id"]: segment for segment in segments}
+    for check in checks:
+        check["segments"] = [by_id[segment_id] for segment_id in check["segments"] if segment_id in by_id]
+    return {**row, "placements": placements(conn, key), "readbacks": checks, "segments": segments}

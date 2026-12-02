@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from core.access import allow
 from core.db import transaction
 from domain import plan_store, plans, readback
-from domain.contracts import ArrangementInput, Readback
+from domain.contracts import ArrangementInput, SegmentReading, Signoff
 
 router = APIRouter(tags=["Fitting plan and bright window readback"])
 
@@ -26,7 +26,13 @@ def abandon(arrangement_id: int, _user=Depends(allow("operator"))):
         return plans.release(conn, arrangement_id)
 
 
-@router.post("/arrangements/{arrangement_id}/readback", status_code=201)
-def read(arrangement_id: int, body: Readback, user=Depends(allow("admin"))):
+@router.post("/arrangements/{arrangement_id}/readback/segments", status_code=201)
+def record(arrangement_id: int, body: SegmentReading, user=Depends(allow("admin"))):
     with transaction() as conn:
-        return readback.check(conn, arrangement_id, body.observed, user["id"])
+        return readback.record_segment(conn, arrangement_id, body, user["id"])
+
+
+@router.post("/arrangements/{arrangement_id}/readback/sign", status_code=201)
+def sign_off(arrangement_id: int, body: Signoff, user=Depends(allow("admin"))):
+    with transaction() as conn:
+        return readback.sign(conn, arrangement_id, body.segments, user["id"])
